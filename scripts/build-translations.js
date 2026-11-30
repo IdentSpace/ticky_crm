@@ -24,6 +24,10 @@ LANGUAGES.forEach(lang => {
     "${pluralForm}"
 );`;
 
-    fs.writeFileSync(jsPath, jsContent);
+    const existing = fs.existsSync(jsPath) ? fs.readFileSync(jsPath, 'utf8') : null;
+    if (existing?.replace(/\r\n/g, '\n') !== jsContent.replace(/\r\n/g, '\n')) {
+        const output = existing?.includes('\r\n') ? jsContent.replace(/\r?\n/g, '\r\n') : jsContent;
+        fs.writeFileSync(jsPath, output);
+    }
     console.log(`✅ ${lang}.js generiert`);
 });
