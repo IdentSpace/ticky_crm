@@ -38,6 +38,9 @@
           <div v-if="isSearchingUsers" class="ticky-mention-loading">
             {{ t('ticky_crm', 'mention_searching') }}
           </div>
+          <div v-else-if="mentionSearchFailed" class="ticky-mention-empty">
+            {{ t('ticky_crm', 'mention_search_error') }}
+          </div>
           <div v-else-if="mentionUsers.length === 0" class="ticky-mention-empty">
             {{ t('ticky_crm', 'mention_empty') }}
           </div>
@@ -77,9 +80,10 @@
     <div v-else class="ticky-notes-list">
       <div
         v-for="note in notes"
+        :id="`ticky-note-${note.id}`"
         :key="note.id"
         class="ticky-note-item"
-        :class="'type-' + note.type"
+        :class="['type-' + note.type, { 'ticky-note-focused': String(note.id) === focusedNoteId }]"
       >
         <div class="ticky-note-header">
           <span class="ticky-note-icon">{{ getTypeIcon(note.type) }}</span>
@@ -107,6 +111,9 @@
                 <div v-if="isSearchingUsers" class="ticky-mention-loading">
                   {{ t('ticky_crm', 'mention_searching') }}
                 </div>
+                <div v-else-if="mentionSearchFailed" class="ticky-mention-empty">
+                  {{ t('ticky_crm', 'mention_search_error') }}
+                </div>
                 <div v-else-if="mentionUsers.length === 0" class="ticky-mention-empty">
                   {{ t('ticky_crm', 'mention_empty') }}
                 </div>
@@ -133,7 +140,7 @@
             </div>
           </div>
           <!-- eslint-disable-next-line -->
-          <p v-else class="ticky-note-text" v-html="safeMentions(renderMentions(note.content))" />
+          <p v-else class="ticky-note-text" v-html="safeMentions(renderMentions(note))" />
         </div>
 
         <div v-if="editingId !== note.id" class="ticky-context-menu">
@@ -167,13 +174,15 @@ import { generateUrl } from '@nextcloud/router'
 import ContactStatusUpdate from './ContactStatusUpdate.vue'
 import FormError from './FormError.vue'
 import { newContactUpdate, contactUpdatePayload } from '../utils/contactUpdate.js'
+import { editNoteContent, replaceNoteText, storeNoteContent, updateNoteText } from '../utils/noteMentions.js'
 import { t } from '@nextcloud/l10n' // Native Nextcloud Lokalisierung importieren
 
 const props = defineProps({
   clientId: {
     type: Number,
     required: true
-  }
+  },
+  focusedNoteId: { type: String, default: null },
 })
 
 const emit = defineEmits(['client-updated'])
@@ -191,10 +200,14 @@ const activeMenuId = ref(null)
 const showMentionDropdown = ref(false)
 const activeMentionTarget = ref(null)
 const isSearchingUsers = ref(false)
+const mentionSearchFailed = ref(false)
 const mentionUsers = ref([])
 const newNoteTextarea = ref(null)
 
 let editNoteTextareaEl = null
+let mentionSearchTimer
+let mentionRequest = 0
+const editorMentions = { new: editNoteContent(''), edit: editNoteContent('') }
 
 const newNote = reactive({ title: '', content: '', type: 'note' })
 const editingId = ref(null)
@@ -221,11 +234,18 @@ const fetchNotes = async () => {
 watch(() => props.clientId, () => {
   newNote.title = ''
   newNote.content = ''
+  editorMentions.new = editNoteContent('')
   newNote.type = 'note'
   createError.value = ''
   resetContactOptions()
   fetchNotes()
 }, { immediate: true })
+
+watch([notes, () => props.focusedNoteId], () => {
+  if (props.focusedNoteId) {
+    document.getElementById(`ticky-note-${props.focusedNoteId}`)?.scrollIntoView({ block: 'nearest' })
+  }
+}, { flush: 'post' })
 
 const handleCreate = async () => {
   if (saving.value || !newNote.content.trim()) return
@@ -234,7 +254,7 @@ const handleCreate = async () => {
   const clientId = props.clientId
   try {
     const url = generateUrl(`/apps/ticky_crm/api/v1/clients/${props.clientId}/notes`)
-    const response = await axios.post(url, { ...newNote, contact_update: contactUpdatePayload(contactOptions.value) })
+    const response = await axios.post(url, { ...newNote, content: storeNoteContent(editorMentions.new), contact_update: contactUpdatePayload(contactOptions.value) })
     const { client, ...note } = response.data
     if (client) emit('client-updated', client)
     if (props.clientId !== clientId) return
@@ -242,7 +262,9 @@ const handleCreate = async () => {
     resetContactOptions()
     newNote.title = ''
     newNote.content = ''
+    editorMentions.new = editNoteContent('')
     newNote.type = 'note'
+    closeMentionDropdown()
   } catch (error) {
     if (props.clientId === clientId) createError.value = t('ticky_crm', 'note_create_error')
     console.error('Fehler beim Erstellen der Notiz:', error)
@@ -254,6 +276,8 @@ const handleCreate = async () => {
 const startEdit = (note) => {
   editingId.value = note.id
   Object.assign(editData, note)
+  editorMentions.edit = editNoteContent(note.content, note.mention_labels)
+  editData.content = editorMentions.edit.text
   closeMenu()
   nextTick(() => {
     editNoteTextareaEl?.focus()
@@ -269,7 +293,7 @@ const cancelEdit = () => {
 const handleUpdate = async (id) => {
   try {
     const url = generateUrl(`/apps/ticky_crm/api/v1/notes/${id}`)
-    const response = await axios.put(url, editData)
+    const response = await axios.put(url, { ...editData, content: storeNoteContent(editorMentions.edit) })
     const index = notes.value.findIndex(n => n.id === id)
     if (index !== -1) {
       notes.value[index] = response.data
@@ -301,20 +325,32 @@ const closeMenu = () => {
   activeMenuId.value = null
 }
 
-const checkForMention = async (event, target) => {
-  const cursorPosition = event.target.selectionStart
-  const content = target === 'new' ? newNote.content : editData.content
-  const textBeforeCursor = content.substring(0, cursorPosition)
-  const words = textBeforeCursor.split(/\s+/)
-  const currentWord = words[words.length - 1]
+const mentionRange = (textarea, target) => {
+  const end = textarea.selectionStart
+  const match = textarea.value.slice(0, end).match(/(^|\s)@([^@\[\]\r\n]*)$/u)
+  if (!match) return null
+  const start = match.index + match[1].length
+  return editorMentions[target].mentions.some(mention => mention.start <= start && start < mention.end)
+    ? null
+    : { start, end, search: match[2] }
+}
 
-  if (currentWord.startsWith('@')) {
-    activeMentionTarget.value = target
-    showMentionDropdown.value = true
-    await fetchNextcloudUsers(currentWord.substring(1))
-  } else {
+const checkForMention = (event, target) => {
+  const textarea = event.target
+  editorMentions[target] = updateNoteText(editorMentions[target], textarea.value, textarea.selectionStart)
+  const match = mentionRange(textarea, target)
+  if (!match) {
     closeMentionDropdown()
+    return
   }
+  const request = ++mentionRequest
+  clearTimeout(mentionSearchTimer)
+  activeMentionTarget.value = target
+  showMentionDropdown.value = true
+  isSearchingUsers.value = true
+  mentionSearchFailed.value = false
+  mentionUsers.value = []
+  mentionSearchTimer = setTimeout(() => fetchNextcloudUsers(match.search, request), 150)
 }
 
 const safeMentions = (rawHtml) => {
@@ -324,19 +360,15 @@ const safeMentions = (rawHtml) => {
   })
 }
 
-const fetchNextcloudUsers = async (searchStr) => {
-  isSearchingUsers.value = true
+const fetchNextcloudUsers = async (search, request) => {
   try {
-    const url = generateUrl('/ocs/v1.php/core/autocomplete/get')
-    const response = await axios.get(url, {
-      params: { search: searchStr, itemType: 'users', format: 'json' }
-    })
-    mentionUsers.value = response.data.ocs?.data || []
-  } catch (error) {
-    console.error('Fehler bei der Nutzersuche:', error)
-    mentionUsers.value = []
+    const url = generateUrl('/apps/ticky_crm/api/v1/notes/mention-users')
+    const response = await axios.get(url, { params: { search } })
+    if (request === mentionRequest) mentionUsers.value = response.data
+  } catch {
+    if (request === mentionRequest) mentionSearchFailed.value = true
   } finally {
-    isSearchingUsers.value = false
+    if (request === mentionRequest) isSearchingUsers.value = false
   }
 }
 
@@ -344,20 +376,11 @@ const insertMention = (user, target) => {
   const textareaEl = getTextareaEl(target)
   if (!textareaEl) return
 
-  const cursorPosition = textareaEl.selectionStart
-  const content = target === 'new' ? newNote.content : editData.content
-  const textBeforeCursor = content.substring(0, cursorPosition)
-  const textAfterCursor = content.substring(cursorPosition)
-
-  const wordsBefore = textBeforeCursor.split(/\s+/)
-  wordsBefore.pop()
-
-  const formattedMention = `[@${user.id}] `
-  const newTextBefore = wordsBefore.length > 0
-      ? wordsBefore.join(' ') + ' ' + formattedMention
-      : formattedMention
-
-  const newContent = newTextBefore + textAfterCursor
+  const range = mentionRange(textareaEl, target)
+  if (!range) return
+  const formattedMention = `@${user.label} `
+  editorMentions[target] = replaceNoteText(editorMentions[target], range.start, range.end, formattedMention, user.id)
+  const newContent = editorMentions[target].text
 
   if (target === 'new') {
     newNote.content = newContent
@@ -366,25 +389,32 @@ const insertMention = (user, target) => {
   }
 
   closeMentionDropdown()
-  setTimeout(() => textareaEl.focus(), 50)
+  nextTick(() => {
+    textareaEl.focus()
+    const cursor = range.start + formattedMention.length
+    textareaEl.setSelectionRange(cursor, cursor)
+  })
 }
 
 const closeMentionDropdown = () => {
+  mentionRequest++
+  clearTimeout(mentionSearchTimer)
+  isSearchingUsers.value = false
   showMentionDropdown.value = false
   activeMentionTarget.value = null
   mentionUsers.value = []
 }
 
-const renderMentions = (content) => {
+const escapeMentionText = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+const renderMentions = ({ content, mention_labels: labels = {} }) => {
   if (!content) return ''
-  const escaped = content
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-  return escaped.replace(
-      /\[@(.*?)\]/g,
-      '<span class="ticky-mention-badge">@$1</span>'
-  )
+  return content.split(/(\[@[^\]\r\n]+\])/g).map((part, index) => {
+    if (index % 2 === 0) return escapeMentionText(part)
+    const id = part.slice(2, -1)
+    const label = Object.hasOwn(labels, id) ? labels[id] : id
+    return `<span class="ticky-mention-badge">@${escapeMentionText(label)}</span>`
+  }).join('')
 }
 
 const getTypeIcon = (type) => {
@@ -403,7 +433,10 @@ const formatDate = (dateString) => {
 const formatUser = (userId) => userId
 
 onMounted(() => document.addEventListener('click', closeMenu))
-onUnmounted(() => document.removeEventListener('click', closeMenu))
+onUnmounted(() => {
+  document.removeEventListener('click', closeMenu)
+  closeMentionDropdown()
+})
 </script>
 <style lang="scss" scoped>
 .ticky-client-notes {
@@ -573,6 +606,11 @@ onUnmounted(() => document.removeEventListener('click', closeMenu))
 .ticky-textarea-wrapper {
   position: relative;
   width: 100%;
+}
+
+.ticky-note-focused {
+  outline: 2px solid var(--color-primary-element);
+  outline-offset: -2px;
 }
 
 .ticky-mention-dropdown {

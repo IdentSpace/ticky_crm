@@ -56,6 +56,7 @@ return [
         ['name' => 'time_entry#update', 'url' => '/api/v1/clients/{clientUuid}/time-entries/{id}', 'verb' => 'PUT', 'requirements' => ['id' => '\d+']],
         ['name' => 'time_entry#delete', 'url' => '/api/v1/clients/{clientUuid}/time-entries/{id}', 'verb' => 'DELETE', 'requirements' => ['id' => '\d+']],
 
+        ['name' => 'note#mentionUsers', 'url' => '/api/v1/notes/mention-users', 'verb' => 'GET'],
         ['name' => 'note#index',   'url' => '/api/v1/clients/{clientId}/notes', 'verb' => 'GET'],
         ['name' => 'note#create',  'url' => '/api/v1/clients/{clientId}/notes', 'verb' => 'POST'],
         ['name' => 'note#update',  'url' => '/api/v1/notes/{id}',               'verb' => 'PUT'],

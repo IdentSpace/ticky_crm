@@ -139,7 +139,12 @@
         <template #icon>
           <IconNoteText :size="20" />
         </template>
-        <ClientNotesTab :key="selectedClient.uuid" :client-id="selectedClient.id" @client-updated="handleNoteClientUpdated" />
+        <ClientNotesTab
+          :key="selectedClient.uuid"
+          :client-id="selectedClient.id"
+          :focused-note-id="activeSidebarTab === 'ticky-notes' ? focusedNoteId : null"
+          @client-updated="handleNoteClientUpdated"
+        />
       </NcAppSidebarTab>
 
       <NcAppSidebarTab id="contacts" :name="t('ticky_crm', 'tab_contacts')" icon="icon-contacts-dark">
@@ -225,6 +230,7 @@ const compareFollowUp = (a, b) => {
 }
 const selectedClient   = ref(null)
 const activeSidebarTab = ref('ticky-details')
+const focusedNoteId = ref(null)
 
 // Navigation reaktiv übersetzen via computed
 const navItems = computed(() => [
@@ -246,6 +252,7 @@ function navigationUrl(page) {
   if (page !== activeNav.value || page !== 'clients') {
     url.searchParams.delete('client')
     url.searchParams.delete('tab')
+    url.searchParams.delete('note')
   }
   return url.pathname + url.search + url.hash
 }
@@ -263,6 +270,7 @@ function navigate(page, event) {
 
 async function restoreUrl() {
   activeNav.value = pageFromUrl()
+  focusedNoteId.value = null
   if (activeNav.value !== 'clients') return
 
   const params = new URLSearchParams(window.location.search)
@@ -275,6 +283,7 @@ async function restoreUrl() {
     if (activeNav.value === 'clients' && selectedClient.value?.id === client.id
       && new URLSearchParams(window.location.search).get('tab') === 'notes') {
       activeSidebarTab.value = 'ticky-notes'
+      focusedNoteId.value = params.get('note')
     }
   }
 }

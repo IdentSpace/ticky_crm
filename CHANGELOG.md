@@ -2,6 +2,8 @@
 
 ## [0.4.0] - Unreleased
 
+- **Note mentions:** Restore employee autocomplete, limit mentions and notifications to active users with CRM access, and link notifications directly to the note.
+
 - **Time entry kinds and categories:** Administrators can rename the standard kinds, add local kinds mapped to a standard kind, and create categories for each kind.
 
 - **Time tracking:** Persist open timers and complete them after stopping. Filter by start date, customer, cost center or worker and see the total duration of the matching entries.

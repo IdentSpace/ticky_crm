@@ -144,6 +144,7 @@ OC.L10N.register(
   "confirm_delete_note": "Are you sure you want to delete this note?",
   "mention_searching": "Searching users...",
   "mention_empty": "No users found",
+  "mention_search_error": "Could not search for users.",
   "app_title": "Ticky CRM",
   "nav_clients": "Customer",
   "nav_settings": "Settings",

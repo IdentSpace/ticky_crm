@@ -144,6 +144,7 @@ OC.L10N.register(
   "confirm_delete_note": "Möchtest du diese Notiz wirklich löschen?",
   "mention_searching": "Suche Nutzer...",
   "mention_empty": "Keine Nutzer gefunden",
+  "mention_search_error": "Die Nutzersuche konnte nicht geladen werden.",
   "app_title": "Ticky CRM",
   "nav_clients": "Kunden",
   "nav_settings": "Einstellungen",

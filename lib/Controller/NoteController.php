@@ -25,8 +25,13 @@ class NoteController extends Controller {
     }
 
     #[NoAdminRequired]
+    public function mentionUsers(string $search = ''): JSONResponse {
+        return new JSONResponse($this->service->findMentionUsers($search));
+    }
+
+    #[NoAdminRequired]
     public function index(int $clientId): JSONResponse {
-        return new JSONResponse($this->service->findAll($clientId));
+        return new JSONResponse(array_map($this->service->present(...), $this->service->findAll($clientId)));
     }
 
     #[NoAdminRequired]
@@ -38,7 +43,7 @@ class NoteController extends Controller {
 
         try {
             $note = $this->service->create($clientId, $user->getUID(), $content, $title, $type, $contact_update);
-            $data = $note->jsonSerialize();
+            $data = $this->service->present($note);
             if ($contact_update !== null) {
                 $client = $this->clientService->present($this->clientService->findById($clientId));
                 $data['client'] = array_intersect_key($client, array_flip(['id', 'uuid', 'last_contact_date', 'follow_up_mode', 'follow_up_manual', 'follow_up_status', 'updated_at']));
@@ -63,7 +68,7 @@ class NoteController extends Controller {
             $user = $this->userSession->getUser();
             $editorId = $user ? $user->getUID() : '';
             $updatedNote = $this->service->update($id, $content, $title, $type, $editorId);
-            return new JSONResponse($updatedNote);
+            return new JSONResponse($this->service->present($updatedNote));
         } catch (DoesNotExistException) {
             return new JSONResponse(['error' => 'Note not found'], Http::STATUS_NOT_FOUND);
         }
