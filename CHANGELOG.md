@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.4.0] - Unreleased
+## [0.5.0]
 
 - **Note mentions:** Restore employee autocomplete, limit mentions and notifications to active users with CRM access, and link notifications directly to the note.
 
@@ -11,6 +11,8 @@
 - **Projects:** Manage projects with a unique number, name, description and links to multiple customers.
 
 - **Time tracking:** Record completed attendance, activity and break intervals with their start, end and reporting time zone. Customer and project assignments are optional. CRM users can edit or delete their own entries.
+
+## [0.4.0]
 
 - **Development:** Add `occ ticky_crm:dev:seed` with configurable counts, unique prefixes and dry-run support to create varied customers, products and customer-product assignments.
 - **Contact status:** Visual follow-up indicators in the customer list and details: no follow-up required, contact soon, overdue, inactive and no contact recorded.
@@ -24,7 +26,7 @@
 - **Translations:** Fix corrupted German umlauts and quotation marks and regenerate the language files.
 - **App Store:** Restructure the app description with Markdown headings, feature lists, planned features and feedback links.
 
-## [0.3.3] - Unreleased
+## [0.3.3]
 - Fix contact foreign key detection with the NC 35 schema API during installation.
 - Wait for Nextcloud app-config cache refresh in the product options permission test.
 - Use PHP 8.3 and matching Composer platform settings for NC 35 static analysis.
