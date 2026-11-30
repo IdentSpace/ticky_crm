@@ -11,9 +11,13 @@
         <NcButton :variant="activeTab === 'follow-up' ? 'primary' : 'secondary'" @click="activeTab = 'follow-up'">
           {{ t('ticky_crm', 'follow_up_title') }}
         </NcButton>
+        <NcButton :variant="activeTab === 'activity-types' ? 'primary' : 'secondary'" @click="activeTab = 'activity-types'">
+          {{ t('ticky_crm', 'nav_time_entries') }}
+        </NcButton>
       </div>
       <FollowUpSettings v-if="activeTab === 'follow-up'" />
       <ProductOptionsSettings v-if="activeTab === 'products'" />
+      <ActivityTypeSettings v-if="activeTab === 'activity-types'" />
       <template v-if="activeTab === 'access'">
         <h3>{{ t('ticky_crm', 'settings_title') }}</h3>
         <p class="settings-description">
@@ -66,6 +70,7 @@ import { NcModal,NcButton, NcTextField, NcSelect } from '@nextcloud/vue'
 import IconCheck from 'vue-material-design-icons/Check.vue'
 import FollowUpSettings from '../components/FollowUpSettings.vue'
 import ProductOptionsSettings from '../components/ProductOptionsSettings.vue'
+import ActivityTypeSettings from '../components/ActivityTypeSettings.vue'
 
 const emit = defineEmits(['close'])
 const activeTab = ref('access')
