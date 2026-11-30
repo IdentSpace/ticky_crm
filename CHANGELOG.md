@@ -2,6 +2,16 @@
 
 ## [0.4.0] - Unreleased
 
+- **Note mentions:** Restore employee autocomplete, limit mentions and notifications to active users with CRM access, and link notifications directly to the note.
+
+- **Time entry kinds and categories:** Administrators can rename the standard kinds, add local kinds mapped to a standard kind, and create categories for each kind.
+
+- **Time tracking:** Persist open timers and complete them after stopping. Filter by start date, customer, cost center or worker and see the total duration of the matching entries.
+
+- **Projects:** Manage projects with a unique number, name, description and links to multiple customers.
+
+- **Time tracking:** Record completed attendance, activity and break intervals with their start, end and reporting time zone. Customer and project assignments are optional. CRM users can edit or delete their own entries.
+
 - **Development:** Add `occ ticky_crm:dev:seed` with configurable counts, unique prefixes and dry-run support to create varied customers, products and customer-product assignments.
 - **Contact status:** Visual follow-up indicators in the customer list and details: no follow-up required, contact soon, overdue, inactive and no contact recorded.
 - **Automatic follow-ups:** Calculate status when loading customers from the last contact date, with global administrator-configurable intervals (30/60 days by default). No cron job or timeline evaluation is required.

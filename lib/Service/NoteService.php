@@ -4,6 +4,8 @@ namespace OCA\TickyCRM\Service;
 use OCA\TickyCRM\DB\ClientNote;
 use OCA\TickyCRM\DB\ClientNoteMapper;
 use OCP\IURLGenerator;
+use OCP\IUser;
+use OCP\IUserManager;
 use OCP\Notification\IManager as INotificationManager;
 use Psr\Log\LoggerInterface;
 use DateTime;
@@ -18,11 +20,55 @@ class NoteService {
         private LoggerInterface $logger,
         private IURLGenerator $urlGenerator,
         private \OCP\IDBConnection $db,
-        private ClientService $clientService
+        private ClientService $clientService,
+        private AccessService $access,
+        private IUserManager $users,
     ) {}
 
     public function findAll(int $clientId): array {
         return $this->mapper->findAllByClientId($clientId);
+    }
+
+    public function findMentionUsers(string $search): array {
+        $search = mb_substr(trim($search), 0, 100);
+        $matches = [];
+        $pageSize = 50;
+        foreach ([$this->users->searchDisplayName(...), $this->users->search(...)] as $find) {
+            $offset = 0;
+            do {
+                $page = $find($search, $pageSize, $offset);
+                foreach ($page as $user) {
+                    $id = $user->getUID();
+                    if (!isset($matches[$id]) && $this->canMention($user)
+                        && (mb_stripos($id, $search) !== false || mb_stripos($user->getDisplayName(), $search) !== false)) {
+                        $matches[$id] = ['id' => $id, 'label' => $user->getDisplayName()];
+                        if (count($matches) === 10) {
+                            return array_values($matches);
+                        }
+                    }
+                }
+                $offset += $pageSize;
+            } while (count($page) === $pageSize);
+            if ($search === '') {
+                break;
+            }
+        }
+        return array_values($matches);
+    }
+
+    public function present(ClientNote $note): array {
+        $labels = [];
+        foreach ($this->extractMentions($note->getContent()) as $uid) {
+            $user = $this->users->get($uid);
+            if ($this->canMention($user)) {
+                $labels[$uid] = $user->getDisplayName();
+            }
+        }
+        return $note->jsonSerialize() + ['mention_labels' => (object)$labels];
+    }
+
+    private function canMention(?IUser $user): bool {
+        return $user !== null && $user->isEnabled() && $this->access->canAccess($user->getUID());
     }
 
     public function create(int $clientId, string $userId, string $content, string $title = '', string $type = 'note', ?array $contactUpdate = null): ClientNote {
@@ -77,7 +123,7 @@ class NoteService {
     }
 
     private function extractMentions(string $content): array {
-        if (!preg_match_all('/\[@(.*?)\]/', $content, $matches)) {
+        if (!preg_match_all('/\[@([^\]\r\n]+)\]/', $content, $matches)) {
             return [];
         }
         return array_unique($matches[1]);
@@ -90,6 +136,9 @@ class NoteService {
             }
 
             try {
+                if (!$this->canMention($this->users->get($userId))) {
+                    continue;
+                }
                 $notification = $this->notificationManager->createNotification();
                 $notification
                     ->setApp('ticky_crm')
@@ -98,7 +147,9 @@ class NoteService {
                     ->setSubject('ticky_mention_subject', ['sender' => $senderId])
                     ->setObject('note', (string)$note->getId())
                     ->setLink($this->urlGenerator->getAbsoluteURL(
-                        $this->urlGenerator->linkToRoute('ticky_crm.page.index') . '?client=' . $note->getClientId() . '&tab=notes'
+                        $this->urlGenerator->linkToRoute('ticky_crm.page.index') . '?' . http_build_query([
+                            'page' => 'clients', 'client' => $note->getClientId(), 'tab' => 'notes', 'note' => $note->getId(),
+                        ])
                     ));
 
                 $this->notificationManager->notify($notification);

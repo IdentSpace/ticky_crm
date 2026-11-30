@@ -7,7 +7,8 @@
           :key="item.id"
           :name="item.name"
           :active="activeNav === item.id"
-          @click="activeNav = item.id"
+          :href="navigationUrl(item.id)"
+          @click="navigate(item.id, $event)"
         >
           <template #icon>
             <component :is="item.icon" :size="20" />
@@ -30,6 +31,8 @@
     </NcAppNavigation>
 
     <ProductsView v-if="activeNav === 'products'" />
+    <ProjectsView v-if="activeNav === 'projects'" :clients="clients" />
+    <TimeEntriesView v-if="activeNav === 'time-entries'" :clients="clients" />
 
     <NcAppContent v-if="activeNav === 'clients'" :page-heading="t('ticky_crm', 'page_heading_clients')">
       <TickyHeader
@@ -136,7 +139,12 @@
         <template #icon>
           <IconNoteText :size="20" />
         </template>
-        <ClientNotesTab :key="selectedClient.uuid" :client-id="selectedClient.id" @client-updated="handleNoteClientUpdated" />
+        <ClientNotesTab
+          :key="selectedClient.uuid"
+          :client-id="selectedClient.id"
+          :focused-note-id="activeSidebarTab === 'ticky-notes' ? focusedNoteId : null"
+          @client-updated="handleNoteClientUpdated"
+        />
       </NcAppSidebarTab>
 
       <NcAppSidebarTab id="contacts" :name="t('ticky_crm', 'tab_contacts')" icon="icon-contacts-dark">
@@ -161,7 +169,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, nextTick, computed } from 'vue'
+import { ref, onMounted, onUnmounted, nextTick, computed } from 'vue'
 import axios from '@nextcloud/axios'
 import { generateUrl } from '@nextcloud/router'
 import { t, n } from '@nextcloud/l10n'
@@ -181,7 +189,11 @@ import IconAccountMultiple from 'vue-material-design-icons/AccountMultiple.vue'
 import IconNoteText from 'vue-material-design-icons/NoteTextOutline.vue'
 import IconCogOutline from 'vue-material-design-icons/CogOutline.vue'
 import IconPackage from 'vue-material-design-icons/PackageVariantClosed.vue'
+import IconClockOutline from 'vue-material-design-icons/ClockOutline.vue'
+import IconFolderOutline from 'vue-material-design-icons/FolderOutline.vue'
 import ProductsView from './components/ProductsView.vue'
+import ProjectsView from './components/ProjectsView.vue'
+import TimeEntriesView from './components/TimeEntriesView.vue'
 import TickyTable from './components/TickyTable.vue'
 import TickyColumn from './components/TickyColumn.vue'
 import TickyHeader from './components/TickyHeader.vue'
@@ -218,13 +230,63 @@ const compareFollowUp = (a, b) => {
 }
 const selectedClient   = ref(null)
 const activeSidebarTab = ref('ticky-details')
-const activeNav        = ref('clients')
+const focusedNoteId = ref(null)
 
 // Navigation reaktiv übersetzen via computed
 const navItems = computed(() => [
   { id: 'clients', name: t('ticky_crm', 'nav_clients'), icon: IconAccountMultiple },
+  { id: 'time-entries', name: t('ticky_crm', 'nav_time_entries'), icon: IconClockOutline },
+  { id: 'projects', name: t('ticky_crm', 'nav_projects'), icon: IconFolderOutline },
   { id: 'products', name: t('ticky_crm', 'nav_products'), icon: IconPackage },
 ])
+const activeNav = ref(pageFromUrl())
+
+function pageFromUrl() {
+  const page = new URLSearchParams(window.location.search).get('page')
+  return navItems.value.some(item => item.id === page) ? page : 'clients'
+}
+
+function navigationUrl(page) {
+  const url = new URL(window.location.href)
+  url.searchParams.set('page', page)
+  if (page !== activeNav.value || page !== 'clients') {
+    url.searchParams.delete('client')
+    url.searchParams.delete('tab')
+    url.searchParams.delete('note')
+  }
+  return url.pathname + url.search + url.hash
+}
+
+function navigate(page, event) {
+  if (event.defaultPrevented || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return
+  event.preventDefault()
+  const nextUrl = navigationUrl(page)
+  const { pathname, search, hash } = window.location
+  if (nextUrl !== pathname + search + hash) {
+    window.history.pushState(null, '', nextUrl)
+  }
+  if (activeNav.value !== page) restoreUrl()
+}
+
+async function restoreUrl() {
+  activeNav.value = pageFromUrl()
+  focusedNoteId.value = null
+  if (activeNav.value !== 'clients') return
+
+  const params = new URLSearchParams(window.location.search)
+  const clientId = params.get('client')
+  const client = clients.value.find(item => String(item.id) === clientId) ?? null
+  activeSidebarTab.value = 'ticky-details'
+  selectedClient.value = client
+  if (client && params.get('tab') === 'notes') {
+    await nextTick()
+    if (activeNav.value === 'clients' && selectedClient.value?.id === client.id
+      && new URLSearchParams(window.location.search).get('tab') === 'notes') {
+      activeSidebarTab.value = 'ticky-notes'
+      focusedNoteId.value = params.get('note')
+    }
+  }
+}
 
 // Settings State
 const showSettingsModal = ref(false)
@@ -305,21 +367,13 @@ const loadClients = async () => {
 }
 
 onMounted(() => {
-  loadClients().then(async () => {
-    const params   = new URLSearchParams(window.location.search)
-    const clientId = params.get('client')
-    const tab      = params.get('tab')
-
-    if (clientId) {
-      const client = clients.value.find(c => c.id === parseInt(clientId))
-      if (client) {
-        selectedClient.value = client
-        await nextTick()
-        if (tab === 'notes') activeSidebarTab.value = 'ticky-notes'
-      }
-    }
+  window.addEventListener('popstate', restoreUrl)
+  loadClients().then(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.has('client')) restoreUrl()
   })
 })
+onUnmounted(() => window.removeEventListener('popstate', restoreUrl))
 </script>
 <style lang="scss" scoped>
 .client-status-filter {
