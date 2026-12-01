@@ -2,7 +2,7 @@
 
 ## One-time setup
 
-Use Node.js 22 or newer, Git, Docker and GitHub CLI (`gh`). Install the GitHub CLI on Windows with `winget install --id GitHub.cli -e`, reopen your terminal and run `gh auth login`.
+Use Node.js 24, Git, Docker and GitHub CLI (`gh`). The repository's `.nvmrc` sets the Node.js version. Install the GitHub CLI on Windows with `winget install --id GitHub.cli -e`, reopen your terminal and run `gh auth login`.
 
 Keep your existing app certificate and private key in `.nextcloud/ticky_crm.crt` and `.nextcloud/ticky_crm.key`. These files are ignored by Git and never included in the release archive. The Docker user `www-data` must be able to read them and write to `build/artifacts/ticky_crm`.
 

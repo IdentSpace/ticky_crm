@@ -2,7 +2,7 @@
 
 ## Docker development environment
 
-Requires Docker Compose (Linux containers), Node.js and npm. Run from the repo root.
+Requires Docker Compose (Linux containers), Node.js 24 and npm. The repository's `.nvmrc` selects Node.js 24 for local development and CI. Run from the repo root.
 
 1. Copy `.env.example` to `.env` (`Copy-Item` on PowerShell, `cp` on Linux/macOS).
 2. Set `NC_VERSION` (default: `33`, supported: `32`-`35`) and `NC_PORT` (default: `8080`).
