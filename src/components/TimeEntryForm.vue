@@ -27,7 +27,7 @@
     <NcSelect
       v-model="draft.project"
       :options="projects"
-      :input-label="t('ticky_crm', 'time_cost_center')"
+      :input-label="t('ticky_crm', 'time_project')"
       :disabled="disabled || !draft.client"
       label="label"
     />
@@ -41,7 +41,7 @@
         v-model="draft[field]"
         type="datetime-local"
         step="1"
-        required
+        :required="!(draft.id && !draft.started_at && !draft.ended_at)"
         :disabled="disabled"
         @input="draft[field + '_offset'] = ''"
       >

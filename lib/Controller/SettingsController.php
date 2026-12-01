@@ -46,6 +46,7 @@ class SettingsController extends Controller {
             'allowed_users'  => $settings['users'],
             'all_groups'     => $groups,
             'all_users'      => $users,
+            'can_manage_transfers' => $this->groupManager->isAdmin($this->session->getUser()?->getUID() ?? ''),
         ]);
     }
 
