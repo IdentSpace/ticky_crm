@@ -233,7 +233,7 @@ class TimeImportService {
         $this->db->beginTransaction();
         try {
             $q = $this->db->getQueryBuilder();
-            // Serialize receipt and resolution for one source, including on Nextcloud 32.
+            // Serialize receipt and resolution for one source.
             $q->update('ticky_import_sources')->set('id', 'id')
                 ->where($q->expr()->eq('id', $q->createNamedParameter($source)))
                 ->executeStatement();

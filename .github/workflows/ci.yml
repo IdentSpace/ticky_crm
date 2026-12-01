@@ -15,8 +15,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - ocp-version: '^32.0'
-            php-version: '8.2'
           - ocp-version: '^33.0'
             php-version: '8.2'
           - ocp-version: '^34.0'
@@ -69,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        nextcloud: ['32', '33', '34', '35']
+        nextcloud: ['33', '34', '35']
         database: [mariadb, postgres]
         include:
           # SQLite nur einmal mitnehmen, das ist billig und deckt einen
@@ -105,7 +103,7 @@ jobs:
         run: ./tests/integration/run.sh
 
       - name: Upgrade vom letzten Release
-        if: matrix.nextcloud == '32' || matrix.nextcloud == '33'
+        if: matrix.nextcloud == '33'
         env:
           NC_VERSION: ${{ matrix.nextcloud }}
           DB: ${{ matrix.database }}

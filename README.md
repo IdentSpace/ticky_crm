@@ -39,7 +39,7 @@ An Open Source, privacy-first Customer Relationship Management (CRM) app built f
 
 ## 📋 Requirements
 
-- **Nextcloud:** v30.x to v35.x
+- **Nextcloud:** v33.x to v35.x
 - **PHP:** v8.2 to v8.4
 - **Database:** MariaDB/MySQL or PostgreSQL (supported by Nextcloud Core)
 

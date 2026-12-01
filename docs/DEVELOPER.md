@@ -5,7 +5,7 @@
 Requires Docker Compose (Linux containers), Node.js 24 and npm. The repository's `.nvmrc` selects Node.js 24 for local development and CI. Run from the repo root.
 
 1. Copy `.env.example` to `.env` (`Copy-Item` on PowerShell, `cp` on Linux/macOS).
-2. Set `NC_VERSION` (default: `33`, supported: `32`-`35`) and `NC_PORT` (default: `8080`).
+2. Set `NC_VERSION` (default: `33`, supported: `33`–`35`) and `NC_PORT` (default: `8080`).
 3. Build and start:
 
 ```sh
@@ -29,10 +29,10 @@ docker compose down
 
 `down` preserves data; `down --volumes` permanently deletes the stack's data.
 Nextcloud downgrades require fresh volumes. For parallel versions, use a separate
-project and port via `.env.nc32` (`NC_VERSION=32`, `NC_PORT=8082`):
+project and port via `.env.nc34` (`NC_VERSION=34`, `NC_PORT=8082`):
 
 ```sh
-docker compose --env-file .env.nc32 -p ticky-crm-nc32 up -d --build --wait
+docker compose --env-file .env.nc34 -p ticky-crm-nc34 up -d --build --wait
 ```
 
 Keep the same `--env-file` and `-p` options for subsequent commands.

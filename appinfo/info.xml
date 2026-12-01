@@ -52,7 +52,7 @@ Feedback, ideas, and contributions are welcome. Visit the [GitHub repository](ht
 
     <dependencies>
         <php min-version="8.2"/>
-        <nextcloud min-version="32" max-version="35"/>
+        <nextcloud min-version="33" max-version="35"/>
     </dependencies>
 
     <commands>
