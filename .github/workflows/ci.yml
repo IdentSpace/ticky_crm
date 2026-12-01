@@ -23,7 +23,7 @@ jobs:
             php-version: '8.3'
     name: PHPStan (ocp ${{ matrix.ocp-version }})
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -50,8 +50,8 @@ jobs:
   lint-frontend:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -76,7 +76,7 @@ jobs:
             database: sqlite
     name: Install NC ${{ matrix.nextcloud }} / ${{ matrix.database }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0   # Tags werden für den Upgrade-Test gebraucht
 
@@ -84,7 +84,7 @@ jobs:
         with:
           php-version: '8.2'
           coverage: none
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           cache: npm
