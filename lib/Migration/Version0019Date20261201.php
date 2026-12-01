@@ -51,7 +51,8 @@ class Version0019Date20261201 extends SimpleMigrationStep {
             $entries->addColumn('reviewed_at', 'datetime', ['notnull' => false]);
         }
         if (!$entries->hasColumn('import_assignment_overridden')) {
-            $entries->addColumn('import_assignment_overridden', 'boolean', ['default' => false, 'notnull' => true]);
+            // Nextcloud 32 requires nullable Boolean columns. Only true marks a manual assignment.
+            $entries->addColumn('import_assignment_overridden', 'boolean', ['notnull' => false]);
         }
         if (!$entries->hasColumn('external_person_name')) {
             $entries->addColumn('external_person_name', 'string', ['length' => 255, 'notnull' => false]);
