@@ -2,7 +2,9 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   # Fängt die "Methode wurde im Server entfernt"-Klasse von Fehlern ab.
@@ -13,8 +15,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - ocp-version: '^32.0'
-            php-version: '8.2'
           - ocp-version: '^33.0'
             php-version: '8.2'
           - ocp-version: '^34.0'
@@ -23,29 +23,37 @@ jobs:
             php-version: '8.3'
     name: PHPStan (ocp ${{ matrix.ocp-version }})
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php-version }}
           coverage: none
 
-      - name: Install dependencies
+      - name: Resolve PHPStan dependencies
         run: |
           composer config platform.php "${{ matrix.php-version }}"
           composer require --dev --no-interaction --no-update \
             nextcloud/ocp:${{ matrix.ocp-version }}
-          composer update --no-interaction --prefer-dist
+          composer update --no-interaction --no-install
+
+      - name: Install PHPStan dependencies
+        run: |
+          if ! composer install --no-interaction --prefer-dist; then
+            echo "Composer archive installation failed; retrying from source."
+            sleep 10
+            composer install --no-interaction --prefer-source
+          fi
 
       - run: composer exec -- phpstan analyse --no-progress
 
   lint-frontend:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npm run test:release
@@ -59,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        nextcloud: ['32', '33', '34', '35']
+        nextcloud: ['33', '34', '35']
         database: [mariadb, postgres]
         include:
           # SQLite nur einmal mitnehmen, das ist billig und deckt einen
@@ -68,7 +76,7 @@ jobs:
             database: sqlite
     name: Install NC ${{ matrix.nextcloud }} / ${{ matrix.database }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0   # Tags werden für den Upgrade-Test gebraucht
 
@@ -76,9 +84,9 @@ jobs:
         with:
           php-version: '8.2'
           coverage: none
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
 
       # Getestet wird, was ausgeliefert wird: gebautes JS + Prod-Vendor.
@@ -95,7 +103,7 @@ jobs:
         run: ./tests/integration/run.sh
 
       - name: Upgrade vom letzten Release
-        if: matrix.nextcloud == '32' || matrix.nextcloud == '33'
+        if: matrix.nextcloud == '33'
         env:
           NC_VERSION: ${{ matrix.nextcloud }}
           DB: ${{ matrix.database }}
@@ -110,3 +118,22 @@ jobs:
 #          fi
 #          echo "Upgrade-Pfad: $PREV -> HEAD"
 #          UPGRADE_FROM="$PREV" ./tests/integration/run.sh
+
+  required-checks:
+    name: Required CI
+    runs-on: ubuntu-latest
+    if: ${{ always() }}
+    needs: [static-analysis, lint-frontend, integration]
+    steps:
+      - name: Require all CI jobs to pass
+        env:
+          STATIC_ANALYSIS: ${{ needs.static-analysis.result }}
+          FRONTEND: ${{ needs.lint-frontend.result }}
+          INTEGRATION: ${{ needs.integration.result }}
+        run: |
+          for result in "$STATIC_ANALYSIS" "$FRONTEND" "$INTEGRATION"; do
+            if [[ "$result" != success ]]; then
+              echo "Required job did not pass: $result"
+              exit 1
+            fi
+          done

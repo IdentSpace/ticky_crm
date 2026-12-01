@@ -30,7 +30,7 @@
         <tr
           v-for="(row, rowIndex) in sortedRows"
           :key="getRowKey(row, rowIndex)"
-          :class="{ 'is-selected': isRowSelected(row) }"
+          :class="[{ 'is-selected': isRowSelected(row) }, rowClass?.(row)]"
           @click="handleRowClick(row)"
         >
           <td
@@ -61,7 +61,8 @@ import { sortTableRows } from '../utils/tableSort.js'
  
 const props = defineProps({
   value: { type: Array, required: true },
-  defaultSortField: { type: String, default: '' }
+  defaultSortField: { type: String, default: '' },
+  rowClass: { type: Function, default: null },
 })
 
 const emit = defineEmits(['row-click'])

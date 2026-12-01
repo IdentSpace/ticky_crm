@@ -1,6 +1,5 @@
 <template>
   <form class="follow-up-settings" @submit.prevent="save">
-    <h3>{{ t('ticky_crm', 'follow_up_title') }}</h3>
     <p>{{ t('ticky_crm', 'follow_up_settings_description') }}</p>
     <NcTextField
       v-model="yellowDays"

@@ -6,6 +6,7 @@ use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http;
 use OCP\IUserSession;
 use OCA\TickyCRM\Service\AccessService;
+use OCA\TickyCRM\Controller\TransferHealthController;
 
 class AccessMiddleware extends Middleware {
 
@@ -15,6 +16,9 @@ class AccessMiddleware extends Middleware {
     ) {}
 
     public function beforeController($controller, $methodName): void {
+        if ($controller instanceof TransferHealthController && in_array($methodName, ['check', 'receive'], true)) {
+            return;
+        }
         $user = $this->userSession->getUser();
         $uid  = $user?->getUID();
 

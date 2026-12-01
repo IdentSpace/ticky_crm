@@ -12,6 +12,8 @@ use OCP\DB\Exception as DatabaseException;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use OCP\IRequest;
+use OCP\IGroupManager;
+use OCP\IUserManager;
 use OCP\IUserSession;
 
 class TimeEntryController extends Controller {
@@ -23,6 +25,8 @@ class TimeEntryController extends Controller {
         private ClientService $clients,
         private IDBConnection $db,
         private IUserSession $userSession,
+        private IGroupManager $groupManager,
+        private IUserManager $userManager,
     ) {
         parent::__construct($appName, $request);
     }
@@ -45,9 +49,10 @@ class TimeEntryController extends Controller {
 
     private function listEntries(?int $clientId = null): JSONResponse {
         $uid = $this->userSession->getUser()?->getUID();
+        $canManageImports = $uid !== null && $this->groupManager->isAdmin($uid);
         $query = $this->db->getQueryBuilder();
-        $query->select('e.id', 'e.user_id', 'e.work_date', 'e.minutes', 'e.description', 'e.project_id', 'e.kind', 'e.started_at', 'e.ended_at', 'e.time_zone', 'e.cost_center', 'e.stopped_at')
-            ->addSelect('e.activity_type_id', 'e.kind_id')
+        $query->select('e.id', 'e.user_id', 'e.work_date', 'e.minutes', 'e.description', 'e.project_id', 'e.kind', 'e.started_at', 'e.ended_at', 'e.time_zone', 'e.stopped_at')
+            ->addSelect('e.activity_type_id', 'e.kind_id', 'e.source_instance_id', 'e.external_person_name')
             ->selectAlias('c.uuid', 'client_uuid')
             ->selectAlias('c.name', 'client_name')
             ->selectAlias('p.name', 'project_name')
@@ -65,10 +70,18 @@ class TimeEntryController extends Controller {
         $result = $query->executeQuery();
         try {
             $entries = [];
+            $userNames = [];
             while ($row = $result->fetch()) {
+                $personId = $row['user_id'];
+                if ($row['source_instance_id'] === null && !array_key_exists($personId, $userNames)) {
+                    $displayName = trim($this->userManager->get($personId)?->getDisplayName() ?? '');
+                    $userNames[$personId] = $displayName !== '' ? $displayName : $personId;
+                }
                 $entries[] = [
                     'id' => (int)$row['id'],
-                    'user_id' => $row['user_id'],
+                    'user_id' => $personId,
+                    'person_name' => $row['source_instance_id'] === null ? $userNames[$personId] : ($row['external_person_name'] ?? $personId),
+                    'person_key' => ($row['source_instance_id'] ?? 'local') . ':' . $personId,
                     'kind' => $row['kind'],
                     'kind_id' => $row['kind_id'] ?? $row['kind'],
                     'activity_type_id' => $row['activity_type_id'] === null ? null : (int)$row['activity_type_id'],
@@ -76,7 +89,6 @@ class TimeEntryController extends Controller {
                     'started_at' => $row['started_at'],
                     'ended_at' => $row['ended_at'],
                     'stopped_at' => $row['stopped_at'],
-                    'cost_center' => $row['cost_center'],
                     'time_zone' => $row['time_zone'],
                     'work_date' => $row['work_date'],
                     'minutes' => (int)$row['minutes'],
@@ -85,7 +97,8 @@ class TimeEntryController extends Controller {
                     'client_name' => $row['client_name'],
                     'project_id' => $row['project_id'] === null ? null : (int)$row['project_id'],
                     'project_name' => $row['project_name'],
-                    'editable' => $row['user_id'] === $uid,
+                    'editable' => $row['source_instance_id'] === null && $row['user_id'] === $uid,
+                    'can_edit_import_assignment' => $row['source_instance_id'] !== null && $canManageImports,
                 ];
             }
             return new JSONResponse($entries);
@@ -122,13 +135,13 @@ class TimeEntryController extends Controller {
     }
 
     #[NoAdminRequired]
-    public function createInterval(string $kind, string $started_at, string $ended_at, string $time_zone, ?string $client_uuid = null, ?int $project_id = null, string $description = '', ?string $cost_center = null, ?int $activity_type_id = null, ?string $kind_id = null): JSONResponse {
-        return $this->saveInterval(null, $kind, $started_at, $ended_at, $time_zone, $client_uuid, $project_id, $description, $cost_center, $activity_type_id, $kind_id);
+    public function createInterval(string $kind, string $started_at, string $ended_at, string $time_zone, ?string $client_uuid = null, ?int $project_id = null, string $description = '', ?int $activity_type_id = null, ?string $kind_id = null): JSONResponse {
+        return $this->saveInterval(null, $kind, $started_at, $ended_at, $time_zone, $client_uuid, $project_id, $description, $activity_type_id, $kind_id);
     }
 
     #[NoAdminRequired]
-    public function updateInterval(int $id, string $kind, string $started_at, string $ended_at, string $time_zone, ?string $client_uuid = null, ?int $project_id = null, string $description = '', ?string $cost_center = null, ?int $activity_type_id = null, ?string $kind_id = null): JSONResponse {
-        return $this->saveInterval($id, $kind, $started_at, $ended_at, $time_zone, $client_uuid, $project_id, $description, $cost_center, $activity_type_id, $kind_id);
+    public function updateInterval(int $id, string $kind, string $started_at, string $ended_at, string $time_zone, ?string $client_uuid = null, ?int $project_id = null, string $description = '', ?int $activity_type_id = null, ?string $kind_id = null): JSONResponse {
+        return $this->saveInterval($id, $kind, $started_at, $ended_at, $time_zone, $client_uuid, $project_id, $description, $activity_type_id, $kind_id);
     }
 
     #[NoAdminRequired]
@@ -222,17 +235,18 @@ class TimeEntryController extends Controller {
         return strlen($zone) <= 64 && in_array($zone, \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true);
     }
 
-    private function saveInterval(?int $id, string $kind, string $start, string $end, string $zone, ?string $clientUuid, ?int $projectId, string $description, ?string $costCenter, ?int $activityTypeId, ?string $kindId): JSONResponse {
+    private function saveInterval(?int $id, string $kind, string $start, string $end, string $zone, ?string $clientUuid, ?int $projectId, string $description, ?int $activityTypeId, ?string $kindId): JSONResponse {
         $uid = $this->userSession->getUser()?->getUID();
         if ($uid === null) {
             return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
         }
         $started = $this->parseInstant($start);
         $ended = $this->parseInstant($end);
+        $legacyWithoutInterval = $id !== null && $start === '' && $end === '';
         $description = trim($description);
-        $costCenter = $costCenter === null ? null : trim($costCenter);
-        if (!in_array($kind, ['attendance', 'activity', 'break'], true) || $started === null || $ended === null || $ended <= $started
-            || !$this->validZone($zone) || mb_strlen($description) > 255 || mb_strlen($costCenter ?? '') > 128) {
+        if (!in_array($kind, ['attendance', 'activity', 'break'], true)
+            || (!$legacyWithoutInterval && ($started === null || $ended === null || $ended <= $started))
+            || !$this->validZone($zone) || mb_strlen($description) > 255) {
             return new JSONResponse(['error' => 'time_invalid_interval'], Http::STATUS_BAD_REQUEST);
         }
         try {
@@ -281,30 +295,30 @@ class TimeEntryController extends Controller {
             }
         }
 
-        $utc = new \DateTimeZone('UTC');
         $query = $this->db->getQueryBuilder();
         $values = [];
-        foreach ([
+        $fields = [
             'kind' => $kind,
             'kind_id' => $effectiveKindId,
-            'started_at' => $started->setTimezone($utc)->format('Y-m-d\\TH:i:s\\Z'),
-            'ended_at' => $ended->setTimezone($utc)->format('Y-m-d\\TH:i:s\\Z'),
-            'time_zone' => $zone,
-            'work_date' => $started->setTimezone(new \DateTimeZone($zone))->format('Y-m-d'),
-            'minutes' => intdiv($ended->getTimestamp() - $started->getTimestamp(), 60),
             'description' => $description,
             'client_id' => $clientId,
             'project_id' => $projectId,
-            'timer_worker' => null,
-            'stopped_at' => null,
-        ] as $field => $value) {
+        ];
+        if ($started !== null && $ended !== null) {
+            $utc = new \DateTimeZone('UTC');
+            $fields += [
+                'started_at' => $started->setTimezone($utc)->format('Y-m-d\\TH:i:s\\Z'),
+                'ended_at' => $ended->setTimezone($utc)->format('Y-m-d\\TH:i:s\\Z'),
+                'time_zone' => $zone,
+                'work_date' => $started->setTimezone(new \DateTimeZone($zone))->format('Y-m-d'),
+                'minutes' => intdiv($ended->getTimestamp() - $started->getTimestamp(), 60),
+                'timer_worker' => null,
+                'stopped_at' => null,
+            ];
+        }
+        foreach ($fields as $field => $value) {
             $type = is_int($value) ? IQueryBuilder::PARAM_INT : ($value === null ? IQueryBuilder::PARAM_NULL : IQueryBuilder::PARAM_STR);
             $values[$field] = $query->createNamedParameter($value, $type);
-        }
-        if ($costCenter !== null) {
-            $values['cost_center'] = $costCenter === ''
-                ? $query->createNamedParameter(null, IQueryBuilder::PARAM_NULL)
-                : $query->createNamedParameter($costCenter);
         }
         if (!$keepCategory) {
             $values['activity_type_id'] = $query->createNamedParameter(
@@ -322,10 +336,16 @@ class TimeEntryController extends Controller {
             $query->set($column, $parameter);
         }
         $this->restrictToWorker($query, $id, $uid);
+        if ($legacyWithoutInterval) {
+            $query->andWhere($query->expr()->isNull('started_at'))->andWhere($query->expr()->isNull('ended_at'));
+        }
         if (!$query->executeStatement()) {
             $existing = $this->db->getQueryBuilder();
             $existing->select('id')->from(self::TABLE);
             $this->restrictToWorker($existing, $id, $uid);
+            if ($legacyWithoutInterval) {
+                $existing->andWhere($existing->expr()->isNull('started_at'))->andWhere($existing->expr()->isNull('ended_at'));
+            }
             if (!$this->hasResult($existing)) {
                 return new JSONResponse([], Http::STATUS_NOT_FOUND);
             }
@@ -402,7 +422,8 @@ class TimeEntryController extends Controller {
 
     private function restrictToWorker(IQueryBuilder $query, int $id, string $uid): void {
         $query->where($query->expr()->eq('id', $query->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
-            ->andWhere($query->expr()->eq('user_id', $query->createNamedParameter($uid)));
+            ->andWhere($query->expr()->eq('user_id', $query->createNamedParameter($uid)))
+            ->andWhere($query->expr()->isNull('source_instance_id'));
     }
 
     private function projectAvailable(int $clientId, int $projectId, ?int $id, string $uid): bool {
