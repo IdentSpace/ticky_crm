@@ -2,7 +2,9 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   # Fängt die "Methode wurde im Server entfernt"-Klasse von Fehlern ab.
@@ -30,12 +32,20 @@ jobs:
           php-version: ${{ matrix.php-version }}
           coverage: none
 
-      - name: Install dependencies
+      - name: Resolve PHPStan dependencies
         run: |
           composer config platform.php "${{ matrix.php-version }}"
           composer require --dev --no-interaction --no-update \
             nextcloud/ocp:${{ matrix.ocp-version }}
-          composer update --no-interaction --prefer-dist
+          composer update --no-interaction --no-install
+
+      - name: Install PHPStan dependencies
+        run: |
+          if ! composer install --no-interaction --prefer-dist; then
+            echo "Composer archive installation failed; retrying from source."
+            sleep 10
+            composer install --no-interaction --prefer-source
+          fi
 
       - run: composer exec -- phpstan analyse --no-progress
 
@@ -110,3 +120,22 @@ jobs:
 #          fi
 #          echo "Upgrade-Pfad: $PREV -> HEAD"
 #          UPGRADE_FROM="$PREV" ./tests/integration/run.sh
+
+  required-checks:
+    name: Required CI
+    runs-on: ubuntu-latest
+    if: ${{ always() }}
+    needs: [static-analysis, lint-frontend, integration]
+    steps:
+      - name: Require all CI jobs to pass
+        env:
+          STATIC_ANALYSIS: ${{ needs.static-analysis.result }}
+          FRONTEND: ${{ needs.lint-frontend.result }}
+          INTEGRATION: ${{ needs.integration.result }}
+        run: |
+          for result in "$STATIC_ANALYSIS" "$FRONTEND" "$INTEGRATION"; do
+            if [[ "$result" != success ]]; then
+              echo "Required job did not pass: $result"
+              exit 1
+            fi
+          done
