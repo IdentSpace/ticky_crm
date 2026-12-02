@@ -69,6 +69,7 @@ return [
         ['name' => 'time_entry#discardTimer', 'url' => '/api/v1/time-entries/{id}/timer', 'verb' => 'DELETE', 'requirements' => ['id' => '\d+']],
         ['name' => 'time_entry#createInterval', 'url' => '/api/v1/time-entries', 'verb' => 'POST'],
         ['name' => 'time_entry#updateInterval', 'url' => '/api/v1/time-entries/{id}', 'verb' => 'PUT', 'requirements' => ['id' => '\d+']],
+        ['name' => 'time_entry#finalize', 'url' => '/api/v1/time-entries/{id}/finalize', 'verb' => 'POST', 'requirements' => ['id' => '\d+']],
         ['name' => 'time_entry#deleteInterval', 'url' => '/api/v1/time-entries/{id}', 'verb' => 'DELETE', 'requirements' => ['id' => '\d+']],
         ['name' => 'time_entry#index', 'url' => '/api/v1/clients/{clientUuid}/time-entries', 'verb' => 'GET'],
         ['name' => 'time_entry#create', 'url' => '/api/v1/clients/{clientUuid}/time-entries', 'verb' => 'POST'],

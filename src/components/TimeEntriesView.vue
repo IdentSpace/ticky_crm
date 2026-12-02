@@ -42,7 +42,7 @@
               <IconStop :size="20" />
             </template>
             {{ t('ticky_crm', timer.stopped_at ? 'time_timer_finish' : 'time_timer_stop') }}
-            <span class="timer-duration">· {{ formatDuration(elapsed, true) }}</span>
+            <span class="timer-duration">· {{ formatTimerDuration(elapsed) }}</span>
           </NcButton>
           <NcButton variant="primary" :disabled="loading || saving || loadFailed" @click="startCreate">
             <template #icon>
@@ -123,10 +123,6 @@
       <template #ended_at="{ data }">
         {{ data.ended_at ? formatInstant(data.ended_at, data.time_zone) : openStatus(data) }}
       </template>
-      <TickyColumn sortable field="kind" :header="t('ticky_crm', 'time_kind')" />
-      <template #kind="{ data }">
-        {{ kindLabel(data) }}
-      </template>
       <TickyColumn sortable field="activity_type_name" :header="t('ticky_crm', 'time_category')" />
       <TickyColumn
         sortable
@@ -171,7 +167,6 @@
             <tr v-for="entry in filteredEntries" :key="entry.id">
               <td>{{ entry.started_at ? formatInstant(entry.started_at, entry.time_zone) : formatDate(entry.work_date) }}</td>
               <td>{{ entry.ended_at ? formatInstant(entry.ended_at, entry.time_zone) : openStatus(entry) }}</td>
-              <td>{{ kindLabel(entry) }}</td>
               <td>{{ entry.activity_type_name }}</td>
               <td>{{ entry.client_name }}</td>
               <td>{{ entry.project_name }}</td>
@@ -259,6 +254,9 @@
       </template>
       <div class="time-details">
         <p>{{ t('ticky_crm', 'time_user') }} · {{ selected.person_name }}</p>
+        <p v-if="selected.locked_at" role="status">
+          {{ t('ticky_crm', 'time_finalized') }}
+        </p>
         <FormError v-if="error" :message="error" />
         <TimeEntryForm
           v-model="draft"
@@ -271,7 +269,10 @@
             <NcButton type="submit" variant="primary" :disabled="saving">
               {{ t('ticky_crm', 'time_save') }}
             </NcButton>
-            <NcButton v-if="!confirmDelete" :disabled="saving" @click="confirmDelete = true">
+            <NcButton v-if="!pendingAction" :disabled="saving" @click="pendingAction = 'finalize'">
+              {{ t('ticky_crm', 'time_finalize') }}
+            </NcButton>
+            <NcButton v-if="!pendingAction" :disabled="saving" @click="pendingAction = 'delete'">
               {{ t('ticky_crm', 'time_delete') }}
             </NcButton>
           </div>
@@ -293,12 +294,25 @@
             {{ t('ticky_crm', 'transfer_assignment_edit') }}
           </NcButton>
         </template>
-        <div v-if="confirmDelete" class="time-actions">
-          <span>{{ t('ticky_crm', 'time_confirm_delete') }}</span>
-          <NcButton variant="error" :disabled="saving" @click="remove">
+        <div v-if="pendingAction && selected.editable" class="time-actions">
+          <span>{{ t('ticky_crm', pendingAction === 'finalize' ? 'time_confirm_finalize' : 'time_confirm_delete') }}</span>
+          <NcButton
+            v-if="pendingAction === 'finalize'"
+            variant="primary"
+            :disabled="saving"
+            @click="finalize"
+          >
+            {{ t('ticky_crm', 'time_finalize') }}
+          </NcButton>
+          <NcButton
+            v-else
+            variant="error"
+            :disabled="saving"
+            @click="remove"
+          >
             {{ t('ticky_crm', 'time_delete') }}
           </NcButton>
-          <NcButton :disabled="saving" @click="confirmDelete = false">
+          <NcButton :disabled="saving" @click="pendingAction = null">
             {{ t('ticky_crm', 'time_cancel') }}
           </NcButton>
         </div>
@@ -333,7 +347,7 @@ import TickyTable from './TickyTable.vue'
 import TimeEntryForm from './TimeEntryForm.vue'
 import ImportAssignmentForm from './ImportAssignmentForm.vue'
 import { sortByName } from '../utils/sortByName'
-import { loadActivityTypes, timeKinds } from '../services/activityTypeService'
+import { loadActivityTypes } from '../services/activityTypeService'
 import { printTimeEntries } from '../utils/printTimeEntries'
 import { inputOffset, toIntervalTimestamp, toLocalInput } from '../utils/timeInterval'
 
@@ -352,7 +366,7 @@ const showImportQueue = ref(false)
 const exportTargets = ref([])
 const loadingTargets = ref(false)
 const targetsError = ref(false)
-const confirmDelete = ref(false)
+const pendingAction = ref(null)
 const editingImportAssignment = ref(false)
 const loading = ref(true)
 const loadFailed = ref(false)
@@ -408,9 +422,13 @@ const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 const formatInstant = (instant, zone) => new Intl.DateTimeFormat(document.documentElement.lang || undefined, {
   timeZone: zone,
   dateStyle: 'short',
-  timeStyle: 'medium',
+  timeStyle: 'short',
 }).format(new Date(instant))
-const formatDuration = (seconds, compact = false) => t('ticky_crm', compact && seconds < 3600
+const formatDuration = seconds => t('ticky_crm', 'time_duration', {
+  hours: Math.floor(seconds / 3600),
+  minutes: Math.floor(seconds / 60) % 60,
+})
+const formatTimerDuration = seconds => t('ticky_crm', seconds < 3600
   ? (seconds < 60 ? 'time_timer_seconds' : 'time_timer_minutes_seconds')
   : 'time_interval_duration', {
   hours: Math.floor(seconds / 3600),
@@ -418,8 +436,7 @@ const formatDuration = (seconds, compact = false) => t('ticky_crm', compact && s
   seconds: seconds % 60,
 })
 const openStatus = entry => !entry.started_at ? '–' : t('ticky_crm', entry.stopped_at ? 'time_timer_incomplete' : 'time_timer_running')
-const kindLabel = entry => timeKinds.value.find(kind => kind.id === entry.kind_id)?.name ?? t('ticky_crm', 'time_kind_' + entry.kind)
-const printColumns = ['time_start', 'time_end', 'time_kind', 'time_category', 'nav_clients', 'time_project', 'time_duration_label', 'time_description', 'time_user']
+const printColumns = ['time_start', 'time_end', 'time_category', 'nav_clients', 'time_project', 'time_duration_label', 'time_description', 'time_user']
 const printFilters = computed(() => {
   const { from, to, client, project, person } = filters.value
   return [
@@ -469,14 +486,14 @@ function openEntry(entry) {
       ?? (entry.project_id ? { id: entry.project_id, label: entry.project_name } : null),
   }
   error.value = ''
-  confirmDelete.value = false
+  pendingAction.value = null
 }
 
 function closeSidebar() {
   if (saving.value) return
   selected.value = null
   error.value = ''
-  confirmDelete.value = false
+  pendingAction.value = null
 }
 
 function startCreate() {
@@ -680,6 +697,25 @@ async function saveImportAssignment(assignment) {
   }
 }
 
+async function finalize() {
+  if (saving.value || !selected.value?.editable) return
+  const { id } = selected.value
+  saving.value = true
+  error.value = ''
+  try {
+    const { data } = await axios.post(`${url}/${id}/finalize`)
+    const locked = { ...selected.value, editable: false, locked_at: data.locked_at }
+    entries.value = entries.value.map(entry => entry.id === id ? locked : entry)
+    selected.value = locked
+    pendingAction.value = null
+  } catch {
+    error.value = t('ticky_crm', 'time_finalize_error')
+  } finally {
+    saving.value = false
+  }
+  if (selected.value?.id === id && !error.value) openEntry(selected.value)
+}
+
 async function remove() {
   if (saving.value || !selected.value?.editable) return
   const { id } = selected.value
@@ -689,7 +725,7 @@ async function remove() {
     await axios.delete(`${url}/${id}`)
     entries.value = entries.value.filter(entry => entry.id !== id)
     selected.value = null
-    confirmDelete.value = false
+    pendingAction.value = null
   } catch {
     error.value = t('ticky_crm', 'time_delete_error')
   } finally {
@@ -750,6 +786,14 @@ onUnmounted(() => {
 .time-filters label {
   display: grid;
   gap: 4px;
+  min-inline-size: 0;
+  max-inline-size: min(16rem, 100%);
+}
+
+.time-filters select {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  text-overflow: ellipsis;
 }
 
 .time-details {
