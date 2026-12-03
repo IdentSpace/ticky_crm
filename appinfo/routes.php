@@ -1,6 +1,13 @@
 <?php
 return [
     'routes' => [
+        ['name' => 'public_time#index', 'url' => '/zeiterfassung', 'verb' => 'GET'],
+        ['name' => 'public_time#state', 'url' => '/api/v1/public-time', 'verb' => 'GET'],
+        ['name' => 'public_time#requestCode', 'url' => '/api/v1/public-time/code', 'verb' => 'POST'],
+        ['name' => 'public_time#verify', 'url' => '/api/v1/public-time/verify', 'verb' => 'POST'],
+        ['name' => 'public_time#logout', 'url' => '/api/v1/public-time/logout', 'verb' => 'POST'],
+        ['name' => 'public_time#entries', 'url' => '/api/v1/public-time/entries', 'verb' => 'GET'],
+        ['name' => 'public_time#create', 'url' => '/api/v1/public-time/entries', 'verb' => 'POST'],
         ['name' => 'transfer_settings#overviewActions', 'url' => '/api/v1/time-entries/transfer-actions', 'verb' => 'GET'],
         ['name' => 'import_queue#resolveEntry', 'url' => '/api/v1/settings/transfers/import-queue/resolve-entry', 'verb' => 'POST'],
         ['name' => 'import_queue#changeAssignment', 'url' => '/api/v1/time-entries/{id}/import-assignment', 'verb' => 'PUT', 'requirements' => ['id' => '\d+']],

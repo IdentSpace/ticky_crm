@@ -47,8 +47,12 @@ class TimeEntryController extends Controller {
         return $this->listEntries((int)$client->getId());
     }
 
-    private function listEntries(?int $clientId = null): JSONResponse {
-        $uid = $this->userSession->getUser()?->getUID();
+    public function listOwnEntries(string $uid, string $from, string $to): JSONResponse {
+        return $this->listEntries(null, $uid, $from, $to);
+    }
+
+    private function listEntries(?int $clientId = null, ?string $owner = null, ?string $from = null, ?string $to = null): JSONResponse {
+        $uid = $owner ?? $this->userSession->getUser()?->getUID();
         $canManageImports = $uid !== null && $this->groupManager->isAdmin($uid);
         $query = $this->db->getQueryBuilder();
         $query->select('e.id', 'e.user_id', 'e.work_date', 'e.minutes', 'e.description', 'e.project_id', 'e.kind', 'e.started_at', 'e.ended_at', 'e.time_zone', 'e.stopped_at', 'e.locked_at')
@@ -66,6 +70,13 @@ class TimeEntryController extends Controller {
             ->addOrderBy('e.id', 'DESC');
         if ($clientId !== null) {
             $query->where($query->expr()->eq('e.client_id', $query->createNamedParameter($clientId, IQueryBuilder::PARAM_INT)));
+        }
+        if ($owner !== null) {
+            $query->andWhere($query->expr()->eq('e.user_id', $query->createNamedParameter($owner)))
+                ->andWhere($query->expr()->isNull('e.source_instance_id'))
+                ->andWhere($query->expr()->orX($query->expr()->isNull('e.started_at'), $query->expr()->isNotNull('e.ended_at')))
+                ->andWhere($query->expr()->gte('e.work_date', $query->createNamedParameter($from)))
+                ->andWhere($query->expr()->lte('e.work_date', $query->createNamedParameter($to)));
         }
         $result = $query->executeQuery();
         try {
@@ -137,12 +148,12 @@ class TimeEntryController extends Controller {
 
     #[NoAdminRequired]
     public function createInterval(string $kind, string $started_at, string $ended_at, string $time_zone, ?string $client_uuid = null, ?int $project_id = null, string $description = '', ?int $activity_type_id = null, ?string $kind_id = null): JSONResponse {
-        return $this->saveInterval(null, $kind, $started_at, $ended_at, $time_zone, $client_uuid, $project_id, $description, $activity_type_id, $kind_id);
+        return $this->saveInterval($this->userSession->getUser()?->getUID(), null, $kind, $started_at, $ended_at, $time_zone, $client_uuid, $project_id, $description, $activity_type_id, $kind_id);
     }
 
     #[NoAdminRequired]
     public function updateInterval(int $id, string $kind, string $started_at, string $ended_at, string $time_zone, ?string $client_uuid = null, ?int $project_id = null, string $description = '', ?int $activity_type_id = null, ?string $kind_id = null): JSONResponse {
-        return $this->saveInterval($id, $kind, $started_at, $ended_at, $time_zone, $client_uuid, $project_id, $description, $activity_type_id, $kind_id);
+        return $this->saveInterval($this->userSession->getUser()?->getUID(), $id, $kind, $started_at, $ended_at, $time_zone, $client_uuid, $project_id, $description, $activity_type_id, $kind_id);
     }
 
     #[NoAdminRequired]
@@ -259,8 +270,11 @@ class TimeEntryController extends Controller {
         return strlen($zone) <= 64 && in_array($zone, \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true);
     }
 
-    private function saveInterval(?int $id, string $kind, string $start, string $end, string $zone, ?string $clientUuid, ?int $projectId, string $description, ?int $activityTypeId, ?string $kindId): JSONResponse {
-        $uid = $this->userSession->getUser()?->getUID();
+    public function createPortalInterval(string $uid, string $start, string $end, string $zone, ?string $clientUuid, ?int $projectId, string $description): JSONResponse {
+        return $this->saveInterval($uid, null, 'activity', $start, $end, $zone, $clientUuid, $projectId, $description, null, null);
+    }
+
+    private function saveInterval(?string $uid, ?int $id, string $kind, string $start, string $end, string $zone, ?string $clientUuid, ?int $projectId, string $description, ?int $activityTypeId, ?string $kindId): JSONResponse {
         if ($uid === null) {
             return new JSONResponse([], Http::STATUS_UNAUTHORIZED);
         }

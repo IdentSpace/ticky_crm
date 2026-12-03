@@ -347,7 +347,7 @@ import TickyTable from './TickyTable.vue'
 import TimeEntryForm from './TimeEntryForm.vue'
 import ImportAssignmentForm from './ImportAssignmentForm.vue'
 import { sortByName } from '../utils/sortByName'
-import { loadActivityTypes } from '../services/activityTypeService'
+import { loadActivityTypes, timeKinds } from '../services/activityTypeService'
 import { printTimeEntries } from '../utils/printTimeEntries'
 import { inputOffset, toIntervalTimestamp, toLocalInput } from '../utils/timeInterval'
 
@@ -436,6 +436,7 @@ const formatTimerDuration = seconds => t('ticky_crm', seconds < 3600
   seconds: seconds % 60,
 })
 const openStatus = entry => !entry.started_at ? '–' : t('ticky_crm', entry.stopped_at ? 'time_timer_incomplete' : 'time_timer_running')
+const kindLabel = entry => timeKinds.value.find(kind => kind.id === entry.kind_id)?.name ?? t('ticky_crm', 'time_kind_' + entry.kind)
 const printColumns = ['time_start', 'time_end', 'time_category', 'nav_clients', 'time_project', 'time_duration_label', 'time_description', 'time_user']
 const printFilters = computed(() => {
   const { from, to, client, project, person } = filters.value

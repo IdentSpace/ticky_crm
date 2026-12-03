@@ -44,6 +44,10 @@
       <FollowUpSettings />
     </NcAppSettingsSection>
     <NcAppSettingsSection id="ticky-time-entries" :name="t('ticky_crm', 'nav_time_entries')">
+      <p class="public-time-link">
+        {{ t('ticky_crm', 'public_time_link_label') }}
+        <a :href="publicTimeUrl" target="_blank" rel="noopener noreferrer">{{ publicTimeUrl }}</a>
+      </p>
       <ActivityTypeSettings />
     </NcAppSettingsSection>
     <NcAppSettingsSection v-if="canManageTransfers" id="ticky-transfers" :name="t('ticky_crm', 'transfer_settings')">
@@ -71,6 +75,7 @@ import FormError from '../components/FormError.vue'
 
 const emit = defineEmits(['close'])
 const canManageTransfers = ref(false)
+const publicTimeUrl = new URL(generateUrl('/apps/ticky_crm/zeiterfassung'), window.location.origin).href
 
 const loading = ref(false)
 const settingsLoaded = ref(false)
@@ -146,6 +151,16 @@ onMounted(() => loadSettings())
 </script>
 
 <style scoped>
+.public-time-link {
+  margin-bottom: 16px;
+}
+
+.public-time-link a {
+  display: block;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+}
+
 .access-settings {
   display: grid;
   gap: 12px;
