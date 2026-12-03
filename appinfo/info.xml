@@ -3,8 +3,8 @@
       xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
     <id>ticky_crm</id>
     <name>Ticky CRM</name>
-    <version>0.6.1</version>
-    <summary>Open-source CRM with time tracking for Nextcloud</summary>
+    <version>0.7.0</version>
+    <summary>Open-source CRM for Nextcloud with customer and project management, time tracking, and a public time entry portal</summary>
     <description><![CDATA[
 Ticky CRM is an **open-source CRM for Nextcloud**. Manage customers and projects, organize follow-ups, and track time directly in Nextcloud.
 
@@ -16,6 +16,9 @@ Ticky CRM is an **open-source CRM for Nextcloud**. Manage customers and projects
 - **Products:** Manage your product catalog and assign products to customers.
 - **Projects:** Link a project to multiple customers and assign time entries to projects.
 - **Time tracking:** Record attendance, activities, and breaks manually or with a timer. Configure entry types and categories, filter the overview by date, customer, project, or person, and print the filtered entries with their total duration.
+- **Public time entry portal:** Sign in with a one-time email code valid for 30 minutes. Enter a date, start time, and end time to record hours and calculate the duration automatically, or view your own entries and totals by date range.
+- **Finalized time entries:** Edit or delete your own local entries while they are open. Finalize saved entries to protect them from further changes and deletion.
+- **Time entry transfers:** Send time entries to another Ticky CRM instance using export rules. Review unresolved imports and let administrators update the customer and project assignments of imported entries.
 - **Contact status and follow-ups:** See who needs attention with visual status icons, configurable intervals, and manual overrides.
 - **Customer timeline:** View recorded changes in customer records.
 
