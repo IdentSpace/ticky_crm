@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.0]
+
+- **Public time tracking:** Sign in with a one-time email code valid for 30 minutes. Enter a date and start and end times to record time with an automatically calculated duration. View your own entries and total hours for a selected date range.
+- **Portal access:** Find the public URL under Time Tracking in the app settings. Sign-in emails use Nextcloud's mail template and include a plain-text version. Codes remain valid if the SMTP connection times out while the mail is being delivered.
+- **Finalized entries:** Finalize the last saved version of your own local entry to prevent further edits or deletion. Open entries can still be edited or deleted by their owner.
+- **Time entry overview:** Limit filter widths and hide seconds and the entry kind in the table and printout. Fix the detail panel so it opens correctly when selecting an entry.
+
+## [0.6.0]
+
+- **Time tracking:** Record attendance, activities, and breaks manually or with a timer. Assign entries to customers and projects, and organize them with configurable entry kinds and categories.
+- **Time entry overview:** Filter by date, customer, project, or person. View the total duration of matching entries and print the filtered list.
+- **Time entry transfers:** Send time entries to other Ticky CRM instances using export rules. Review unresolved imports and let administrators update customer and project assignments for imported entries.
+
 ## [0.5.0]
 
 - **Note mentions:** Restore employee autocomplete, limit mentions and notifications to active users with CRM access, and link notifications directly to the note.

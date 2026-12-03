@@ -1,6 +1,13 @@
 <?php
 return [
     'routes' => [
+        ['name' => 'public_time#index', 'url' => '/zeiterfassung', 'verb' => 'GET'],
+        ['name' => 'public_time#state', 'url' => '/api/v1/public-time', 'verb' => 'GET'],
+        ['name' => 'public_time#requestCode', 'url' => '/api/v1/public-time/code', 'verb' => 'POST'],
+        ['name' => 'public_time#verify', 'url' => '/api/v1/public-time/verify', 'verb' => 'POST'],
+        ['name' => 'public_time#logout', 'url' => '/api/v1/public-time/logout', 'verb' => 'POST'],
+        ['name' => 'public_time#entries', 'url' => '/api/v1/public-time/entries', 'verb' => 'GET'],
+        ['name' => 'public_time#create', 'url' => '/api/v1/public-time/entries', 'verb' => 'POST'],
         ['name' => 'transfer_settings#overviewActions', 'url' => '/api/v1/time-entries/transfer-actions', 'verb' => 'GET'],
         ['name' => 'import_queue#resolveEntry', 'url' => '/api/v1/settings/transfers/import-queue/resolve-entry', 'verb' => 'POST'],
         ['name' => 'import_queue#changeAssignment', 'url' => '/api/v1/time-entries/{id}/import-assignment', 'verb' => 'PUT', 'requirements' => ['id' => '\d+']],
@@ -69,6 +76,7 @@ return [
         ['name' => 'time_entry#discardTimer', 'url' => '/api/v1/time-entries/{id}/timer', 'verb' => 'DELETE', 'requirements' => ['id' => '\d+']],
         ['name' => 'time_entry#createInterval', 'url' => '/api/v1/time-entries', 'verb' => 'POST'],
         ['name' => 'time_entry#updateInterval', 'url' => '/api/v1/time-entries/{id}', 'verb' => 'PUT', 'requirements' => ['id' => '\d+']],
+        ['name' => 'time_entry#finalize', 'url' => '/api/v1/time-entries/{id}/finalize', 'verb' => 'POST', 'requirements' => ['id' => '\d+']],
         ['name' => 'time_entry#deleteInterval', 'url' => '/api/v1/time-entries/{id}', 'verb' => 'DELETE', 'requirements' => ['id' => '\d+']],
         ['name' => 'time_entry#index', 'url' => '/api/v1/clients/{clientUuid}/time-entries', 'verb' => 'GET'],
         ['name' => 'time_entry#create', 'url' => '/api/v1/clients/{clientUuid}/time-entries', 'verb' => 'POST'],

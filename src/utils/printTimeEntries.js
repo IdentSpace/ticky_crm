@@ -15,10 +15,10 @@ const printStyles = `
   th, td { border-bottom: 1px solid #bbb; text-align: left; vertical-align: top; padding: 2mm 1.5mm; overflow-wrap: anywhere; }
   th { border-top: 1px solid #555; border-bottom-color: #555; }
   th:nth-child(1), th:nth-child(2) { width: 13%; }
-  th:nth-child(3), th:nth-child(4), th:nth-child(5), th:nth-child(6), th:nth-child(7) { width: 10%; }
-  th:nth-child(8) { width: 16%; }
-  th:nth-child(9) { width: 8%; }
-  td:nth-child(8) { white-space: pre-wrap; }
+  th:nth-child(3), th:nth-child(4), th:nth-child(5), th:nth-child(6) { width: 11%; }
+  th:nth-child(7) { width: 22%; }
+  th:nth-child(8) { width: 8%; }
+  td:nth-child(7) { white-space: pre-wrap; }
 `
 
 export function printTimeEntries(source, title) {
