@@ -22,7 +22,7 @@ function fixture(t) {
     write('composer.json', JSON.stringify({ version: '0.4.0' }))
     write('package-lock.json', JSON.stringify({ version: '0.4.0', packages: { '': { version: '0.4.0' } } }))
     write('appinfo/info.xml', '<info><version>0.4.0</version></info>')
-    write('.gitignore', 'build/\n.nextcloud/\n')
+    write('.gitignore', 'build/\n.nextcloud/\n.env\n')
     const git = (args) => execFileSync('git', args, { cwd: directory, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
     git(['init', '--quiet'])
     git(['add', '.'])
@@ -33,9 +33,9 @@ function fixture(t) {
     write('build/release.json', JSON.stringify(metadata))
     write('build/ticky_crm.tar.gz', bytes)
     write('.nextcloud/ticky_crm.crt', publicKey.export({ type: 'spki', format: 'pem' }))
-    const run = (args = ['--dry-run']) => {
+    const run = (args = ['--dry-run'], nodeArgs = []) => {
         const env = { ...process.env, NC_APPSTORE_TOKEN: '', NC_SIGNING_CERT: '' }
-        const result = spawnSync(process.execPath, ['scripts/publish-release.js', ...args], { cwd: directory, encoding: 'utf8', env })
+        const result = spawnSync(process.execPath, [...nodeArgs, 'scripts/publish-release.js', ...args], { cwd: directory, encoding: 'utf8', env })
         return { status: result.status, output: result.stdout + result.stderr }
     }
     return { write, run, git, metadata }
@@ -95,6 +95,26 @@ test('missing token stops publishing before Git mutations or network access', (t
     const result = f.run([])
     assert.equal(result.status, 1)
     assert.match(result.output, /Set NC_APPSTORE_TOKEN/)
+    assert.equal(f.git(['tag', '--list']), '')
+})
+
+test('publish reads a quoted token from the repository .env', (t) => {
+    const f = fixture(t)
+    f.write('.env', 'NC_APPSTORE_TOKEN="fixture-token"\n')
+    f.write('build/stop-at-gh.js', `
+        import childProcess from 'node:child_process'
+        import { syncBuiltinESMExports } from 'node:module'
+        const original = childProcess.execFileSync
+        childProcess.execFileSync = (command, ...args) => {
+            if (command === 'gh') throw new Error('Reached GitHub authentication')
+            return original(command, ...args)
+        }
+        syncBuiltinESMExports()
+    `)
+    const result = f.run([], ['--import', './build/stop-at-gh.js'])
+    assert.equal(result.status, 1)
+    assert.match(result.output, /Reached GitHub authentication/)
+    assert.doesNotMatch(result.output, /fixture-token/)
     assert.equal(f.git(['tag', '--list']), '')
 })
 

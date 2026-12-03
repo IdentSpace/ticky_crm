@@ -1,9 +1,18 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { createHash, verify } from 'node:crypto'
+import { parseEnv } from 'node:util'
 import { root, run, version, git, assertClean } from './release-common.js'
 
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex')
+const appStoreToken = () => {
+    if (process.env.NC_APPSTORE_TOKEN) return process.env.NC_APPSTORE_TOKEN
+    try {
+        return parseEnv(fs.readFileSync(path.join(root, '.env'), 'utf8')).NC_APPSTORE_TOKEN
+    } catch (error) {
+        if (error.code !== 'ENOENT') throw error
+    }
+}
 const request = async (url, options = {}) => {
     const response = await fetch(url, { ...options, signal: AbortSignal.timeout(120000) })
     if (!response.ok) throw new Error(`HTTP ${response.status} from ${new URL(url).hostname}: ${(await response.text()).slice(0, 1000)}`)
@@ -30,8 +39,8 @@ try {
     if (dryRun) {
         console.log(`Validated ${metadata.tag} at ${metadata.commit}.\nWould publish ${download} and register it in the Nextcloud App Store.\nNo remote requests or Git changes made.`)
     } else {
-        const token = process.env.NC_APPSTORE_TOKEN
-        if (!token) throw new Error('Set NC_APPSTORE_TOKEN to your Nextcloud App Store API token.')
+        const token = appStoreToken()
+        if (!token) throw new Error('Set NC_APPSTORE_TOKEN in .env or in the process environment.')
         run('gh', ['auth', 'status'])
         const origin = git(['remote', 'get-url', 'origin'])
         if (!/^(?:git@github\.com:|https:\/\/github\.com\/)IdentSpace\/ticky_crm(?:\.git)?\/?$/i.test(origin)) throw new Error('origin must point to IdentSpace/ticky_crm on GitHub.')

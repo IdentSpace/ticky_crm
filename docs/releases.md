@@ -14,13 +14,9 @@ $env:NC_CONTAINER = 'nextcloud-dev-nextcloud-1'
 
 The app must be mounted at `/var/www/html/custom_apps/ticky_crm`, including its `build/` directory. Override the mount path with `NC_CONTAINER_APP_PATH` if necessary.
 
-Obtain your API token from the [Nextcloud App Store account settings](https://apps.nextcloud.com/settings/user). Load it into `NC_APPSTORE_TOKEN` from your password manager or a hidden prompt (PowerShell 7):
+Obtain your API token from the [Nextcloud App Store account settings](https://apps.nextcloud.com/settings/user). Set `NC_APPSTORE_TOKEN` in the `.env` file at the repository root. The publish command reads it automatically. If `NC_APPSTORE_TOKEN` is also set to a nonempty value in the process environment, that value takes precedence.
 
-```powershell
-$env:NC_APPSTORE_TOKEN = Read-Host 'Nextcloud App Store token' -MaskInput
-```
-
-The script reads the process environment. It does not automatically load `.env` files. Never commit a token or private key.
+Git ignores `.env`. Never commit a token or private key.
 
 ## Prepare a release
 
